@@ -15,14 +15,17 @@ class Esp32Service {
 
   Timer? _pollingTimer;
 
+  bool _isFetching = false;
+
   Stream<DeviceDataModel> get dataStream => _streamController.stream;
 
   Future<bool> testConnection() async {
     try {
       print('Testing connection to: $deviceUrl');
 
-      final response = await http.get(Uri.parse(deviceUrl));
-
+      final response = await http
+          .get(Uri.parse(deviceUrl))
+          .timeout(const Duration(seconds: 3));
       print('Response status: ${response.statusCode}');
 
       print('Response body: ${response.body}');
@@ -45,8 +48,14 @@ class Esp32Service {
   }
 
   Future<void> _fetchData() async {
+    if (_isFetching) return;
+
+    _isFetching = true;
+
     try {
-      final response = await http.get(Uri.parse(deviceUrl));
+      final response = await http
+          .get(Uri.parse(deviceUrl))
+          .timeout(const Duration(seconds: 3));
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body);
@@ -56,7 +65,9 @@ class Esp32Service {
         _streamController.add(data);
       }
     } catch (e) {
-      print('Polling error: $e');
+      print("Polling error: $e");
+    } finally {
+      _isFetching = false;
     }
   }
 

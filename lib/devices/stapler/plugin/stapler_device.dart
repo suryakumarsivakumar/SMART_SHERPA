@@ -12,10 +12,12 @@ import '../../../graphs/models/event_force.dart';
 import '../../../models/timeline_event_model.dart';
 import 'package:flutter/material.dart';
 import '../../../core/enums/stapler_state.dart';
+import '../../../models/device_data_model.dart';
 
 class StaplerDevice implements SurgicalDevice {
   final StaplerProcessor _processor = StaplerProcessor();
   final StaplerAnalytics deviceAnalytics = StaplerAnalytics();
+  double _currentForce = 0;
 
   @override
   DeviceInfo get info => DeviceRegistry.get(DeviceType.stapler);
@@ -26,6 +28,8 @@ class StaplerDevice implements SurgicalDevice {
   @override
   String get statusCardTitle => "Stapler Status";
 
+  @override
+  double get currentForce => _currentForce;
   @override
   IconData get stateIcon {
     switch (_processor.result.state) {
@@ -46,18 +50,6 @@ class StaplerDevice implements SurgicalDevice {
       case StaplerState.fired:
         return Colors.red;
     }
-  }
-
-  @override
-  DeviceResult handleClick() {
-    final result = _processor.handleClick();
-
-    return DeviceResult(
-      state: result.state.name,
-      primaryCount: result.fireCount,
-      primaryLabel: 'Firings',
-      completedEvent: result.completedEvent,
-    );
   }
 
   @override
@@ -91,7 +83,20 @@ class StaplerDevice implements SurgicalDevice {
   }
 
   @override
-  void processSensorData(dynamic data) {}
+  DeviceResult processSensors(DeviceDataModel data) {
+    // Live force for graphs/dashboard
+    _currentForce = data.fsr2Value.toDouble();
+
+    // Let the processor manage the state machine
+    final staplerResult = _processor.processSensors(data);
+
+    return DeviceResult(
+      state: staplerResult.state.name,
+      primaryCount: staplerResult.fireCount,
+      primaryLabel: "Fires",
+      completedEvent: staplerResult.completedEvent,
+    );
+  }
 
   @override
   Map<String, dynamic> get analytics => {

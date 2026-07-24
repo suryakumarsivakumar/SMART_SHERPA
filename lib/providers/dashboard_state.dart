@@ -19,13 +19,14 @@ class DashboardState {
   final Duration usageDuration;
   final String currentState;
 
-  final int biopsySampleCount;
+  final int primaryMetricCount;
   final bool procedureEnded;
   final DeviceType selectedDevice;
   final List<DeviceMetric> metrics;
 
   final String selectedDeviceName;
   final String primaryMetricLabel;
+  final bool isPaused;
   const DashboardState({
     required this.procedureEnded,
     required this.graphPoints,
@@ -36,21 +37,24 @@ class DashboardState {
     required this.maxForce,
     required this.usageDuration,
     required this.currentState,
-    required this.biopsySampleCount,
+    required this.primaryMetricCount,
     required this.selectedDevice,
     required this.selectedDeviceName,
     required this.metrics,
+    required this.isPaused,
+
     this.primaryMetricLabel = '',
   });
 
   factory DashboardState.initial() {
     return const DashboardState(
       procedureEnded: false,
+      isPaused: false,
       graphPoints: [],
       graphs: [],
       metrics: [],
       currentState: 'IDLE',
-      biopsySampleCount: 0,
+      primaryMetricCount: 0,
       latestData: null,
       totalPressCount: 0,
       averageForce: 0,
@@ -67,7 +71,7 @@ class DashboardState {
     List<GraphPoint>? graphPoints,
     List<DeviceGraph>? graphs,
     String? currentState,
-    int? biopsySampleCount,
+    int? primaryMetricCount,
     DeviceDataModel? latestData,
     int? totalPressCount,
     double? averageForce,
@@ -77,6 +81,7 @@ class DashboardState {
     String? selectedDeviceName,
     String? primaryMetricLabel,
     List<DeviceMetric>? metrics,
+    bool? isPaused,
   }) {
     return DashboardState(
       procedureEnded: procedureEnded ?? this.procedureEnded,
@@ -84,7 +89,7 @@ class DashboardState {
       graphs: graphs ?? this.graphs,
       metrics: metrics ?? this.metrics,
       currentState: currentState ?? this.currentState,
-      biopsySampleCount: biopsySampleCount ?? this.biopsySampleCount,
+      primaryMetricCount: primaryMetricCount ?? this.primaryMetricCount,
       latestData: latestData ?? this.latestData,
       totalPressCount: totalPressCount ?? this.totalPressCount,
       averageForce: averageForce ?? this.averageForce,
@@ -93,6 +98,7 @@ class DashboardState {
       selectedDevice: selectedDevice ?? this.selectedDevice,
       selectedDeviceName: selectedDeviceName ?? this.selectedDeviceName,
       primaryMetricLabel: primaryMetricLabel ?? this.primaryMetricLabel,
+      isPaused: isPaused ?? this.isPaused,
     );
   }
 }

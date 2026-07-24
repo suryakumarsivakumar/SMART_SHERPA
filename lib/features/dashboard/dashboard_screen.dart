@@ -9,429 +9,460 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../graphs/renderer/graph_renderer.dart';
 import '../../graphs/graph_type.dart';
 import '../../graphs/renderer/live_graph_renderer.dart';
+import '../../providers/dashboard_state.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
+  Future<void> _handleBack(
+    BuildContext context,
+    WidgetRef ref,
+    DashboardState dashboard,
+  ) async {
+    // Procedure already ended -> just go to history
+    if (dashboard.procedureEnded) {
+      context.go('/history');
+      return;
+    }
+
+    final leave = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text("End Procedure?"),
+          content: const Text(
+            "Monitoring is currently active.\n\n"
+            "Ending the procedure will:\n"
+            "• Stop monitoring\n"
+            "• Save the procedure\n"
+            "• Open Procedure History\n\n"
+            "Do you want to continue?",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text("Continue Procedure"),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text("End & Exit"),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (leave != true) return;
+
+    if (!context.mounted) return;
+
+    await _endProcedure(context, ref.read(dashboardProvider.notifier));
+  }
+
+  Future<void> _endProcedure(
+    BuildContext context,
+    DashboardNotifier dashboardNotifier,
+  ) async {
+    await dashboardNotifier.stopMonitoring();
+
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Procedure completed successfully")),
+    );
+
+    context.go('/history');
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboard = ref.watch(dashboardProvider);
     final session = ref.watch(sessionProvider);
     final pdfService = ref.read(pdfProvider);
-
+    final dashboardNotifier = ref.read(dashboardProvider.notifier);
     final data = dashboard.latestData;
+    final stateColor = dashboardNotifier.stateColor;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
 
-    const int batteryLevel = 95;
-
-    final stateColor = ref.read(dashboardProvider.notifier).stateColor;
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            context.go('/device');
-          },
+        await _handleBack(context, ref, dashboard);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () async {
+              _handleBack(context, ref, dashboard);
+            },
+          ),
+          title: Text("${dashboard.selectedDeviceName} Dashboard"),
         ),
-        title: Text("${dashboard.selectedDeviceName} Dashboard"),
-      ),
 
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
 
-        child: Column(
-          children: [
-            //--------------------------------
-            // DEVICE STATE
-            //--------------------------------
-            if (dashboard.selectedDevice == DeviceType.unknown)
+          child: Column(
+            children: [
+              //--------------------------------
+              // DEVICE STATE
+              //--------------------------------
+              if (dashboard.selectedDevice == DeviceType.unknown)
+                Card(
+                  color: Colors.orange.shade50,
+                  child: const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        Icon(Icons.mic, size: 48, color: Colors.orange),
+                        SizedBox(height: 12),
+                        Text(
+                          "No Device Selected",
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          "Waiting for voice command...",
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               Card(
-                color: Colors.orange.shade50,
-                child: const Padding(
-                  padding: EdgeInsets.all(20),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+
                   child: Column(
                     children: [
-                      Icon(Icons.mic, size: 48, color: Colors.orange),
-                      SizedBox(height: 12),
                       Text(
-                        "No Device Selected",
-                        style: TextStyle(
-                          fontSize: 22,
+                        dashboardNotifier.statusCardTitle.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      SizedBox(height: 8),
+
+                      const SizedBox(height: 20),
+
+                      Icon(
+                        dashboardNotifier.currentPlugin.stateIcon,
+                        size: 80,
+                        color: stateColor,
+                      ),
+
+                      const SizedBox(height: 15),
+
                       Text(
-                        "Waiting for voice command...",
-                        textAlign: TextAlign.center,
+                        dashboard.currentState.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 42,
+                          fontWeight: FontWeight.bold,
+                          color: stateColor,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
 
-                child: Column(
-                  children: [
-                    Text(
-                      ref
-                          .read(dashboardProvider.notifier)
-                          .statusCardTitle
-                          .toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+              const SizedBox(height: 20),
 
-                    const SizedBox(height: 20),
+              //--------------------------------
+              // SAMPLES + BATTERY
+              //--------------------------------
+              Row(
+                children: [
+                  Expanded(
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
 
-                    Icon(
-                      ref
-                          .read(dashboardProvider.notifier)
-                          .currentPlugin
-                          .stateIcon,
-                      size: 80,
-                      color: stateColor,
-                    ),
-
-                    const SizedBox(height: 15),
-
-                    Text(
-                      dashboard.currentState.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 42,
-                        fontWeight: FontWeight.bold,
-                        color: stateColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            //--------------------------------
-            // SAMPLES + BATTERY
-            //--------------------------------
-            Row(
-              children: [
-                Expanded(
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-
-                      child: Column(
-                        children: [
-                          SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: SvgPicture.asset(
-                              ref
-                                  .read(dashboardProvider.notifier)
-                                  .currentPlugin
-                                  .imageAsset,
+                        child: Column(
+                          children: [
+                            SizedBox(
                               width: 40,
                               height: 40,
-                              fit: BoxFit.contain,
+                              child: SvgPicture.asset(
+                                dashboardNotifier.currentPlugin.imageAsset,
+                                width: 40,
+                                height: 40,
+                                fit: BoxFit.contain,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 10),
+                            const SizedBox(height: 10),
 
-                          Text(
-                            dashboard.primaryMetricLabel,
-                            style: const TextStyle(fontSize: 18),
-                          ),
-
-                          Text(
-                            dashboard.biopsySampleCount.toString(),
-                            style: const TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold,
+                            Text(
+                              dashboard.primaryMetricLabel,
+                              style: const TextStyle(fontSize: 18),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
 
-                Expanded(
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-
-                      child: Column(
-                        children: [
-                          const Icon(Icons.battery_full, size: 40),
-
-                          const SizedBox(height: 10),
-
-                          const Text("Battery", style: TextStyle(fontSize: 18)),
-
-                          Text(
-                            "$batteryLevel%",
-                            style: const TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold,
+                            Text(
+                              dashboard.primaryMetricCount.toString(),
+                              style: const TextStyle(
+                                fontSize: 36,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
 
-            const SizedBox(height: 20),
+                  Expanded(
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
 
-            //--------------------------------
-            // LIVE FORCE GRAPH
-            //--------------------------------
-            LiveGraphRenderer(points: dashboard.graphPoints),
+                        child: Column(
+                          children: [
+                            const Icon(Icons.battery_full, size: 40),
 
-            const SizedBox(height: 20),
+                            const SizedBox(height: 10),
 
-            const SizedBox(height: 20),
-            ...dashboard.graphs
-                .where((graph) => graph.type != GraphType.liveForce)
-                .map((graph) => GraphRenderer(graph: graph)),
-            //--------------------------------
-            // CURRENT FORCE
-            //--------------------------------
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
+                            const Text(
+                              "Battery",
+                              style: TextStyle(fontSize: 18),
+                            ),
 
-                child: Column(
-                  children: [
-                    const Text(
-                      "Current Force",
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                            Text(
+                              "${data?.batteryPercent ?? 0}%",
+                              style: const TextStyle(
+                                fontSize: 36,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    Text(
-                      "${data?.value ?? 0}",
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.teal,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            //--------------------------------
-            // ANALYTICS
-            //--------------------------------
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-
-                child: Column(
-                  children: [
-                    const Text(
-                      "Usage Analytics",
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    ...dashboard.metrics.map(
-                      (metric) => ListTile(
-                        leading: const Icon(Icons.analytics),
-                        title: Text(metric.label),
-                        trailing: Text(metric.value),
-                      ),
-                    ),
-
-                    ListTile(
-                      leading: const Icon(Icons.bar_chart),
-                      title: const Text("Average Force"),
-                      trailing: Text(dashboard.averageForce.toStringAsFixed(1)),
-                    ),
-
-                    ListTile(
-                      leading: const Icon(Icons.trending_up),
-                      title: const Text("Maximum Force"),
-                      trailing: Text(dashboard.maxForce.toStringAsFixed(1)),
-                    ),
-
-                    ListTile(
-                      leading: const Icon(Icons.timer),
-                      title: const Text("Duration"),
-                      trailing: Text("${dashboard.usageDuration.inSeconds}s"),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            //--------------------------------
-            // PATIENT / DOCTOR / DEVICE
-            //--------------------------------
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.person),
-                    title: const Text("Patient"),
-                    subtitle: Text(
-                      session.patient?.patientName ?? "No Patient",
-                    ),
-                  ),
-
-                  ListTile(
-                    leading: const Icon(Icons.local_hospital),
-                    title: const Text("Doctor"),
-                    subtitle: Text(session.doctor?.doctorName ?? "No Doctor"),
-                  ),
-
-                  ListTile(
-                    leading: SizedBox(
-                      width: 36,
-                      height: 36,
-                      child: SvgPicture.asset(
-                        dashboard.selectedDevice == DeviceType.biopsyGun
-                            ? "assets/device_images/biopsy_device.svg"
-                            : dashboard.selectedDevice ==
-                                  DeviceType.bowelGrasper
-                            ? "assets/device_images/biopsy_device.svg"
-                            : dashboard.selectedDevice == DeviceType.dissector
-                            ? "assets/device_images/biopsy_device.svg"
-                            : dashboard.selectedDevice == DeviceType.trocar
-                            ? "assets/device_images/biopsy_device.svg"
-                            : dashboard.selectedDevice == DeviceType.stapler
-                            ? "assets/device_images/surgical_stapler.svg"
-                            : dashboard.selectedDevice == DeviceType.forceps
-                            ? "assets/device_images/biopsy_device.svg"
-                            : dashboard.selectedDevice ==
-                                  DeviceType.needleHolder
-                            ? "assets/device_images/biopsy_device.svg"
-                            : dashboard.selectedDevice == DeviceType.suction
-                            ? "assets/device_images/biopsy_device.svg"
-                            : dashboard.selectedDevice == DeviceType.scissors
-                            ? "assets/device_images/biopsy_device.svg"
-                            : dashboard.selectedDevice == DeviceType.clipApplier
-                            ? "assets/device_images/biopsy_device.svg"
-                            : "assets/device_images/biopsy_device.svg",
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                    title: const Text("Selected Device"),
-                    subtitle: Text(
-                      dashboard.selectedDeviceName,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
               ),
-            ),
 
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-            //--------------------------------
-            // GENERATE PDF
-            //--------------------------------
-            SizedBox(
-              width: double.infinity,
+              //--------------------------------
+              // LIVE FORCE GRAPH
+              //--------------------------------
+              LiveGraphRenderer(points: dashboard.graphPoints),
 
-              child: ElevatedButton.icon(
-                onPressed: () async {
-                  final file = await pdfService.generateReport(
-                    session: session,
-                    totalPresses: dashboard.totalPressCount,
-                    totalSamples: dashboard.biopsySampleCount,
-                    averageForce: dashboard.averageForce,
-                    maximumForce: dashboard.maxForce,
-                    duration: dashboard.usageDuration,
-                  );
+              const SizedBox(height: 20),
 
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Saved: ${file.path}')),
-                    );
-                  }
-                },
+              const SizedBox(height: 20),
+              ...dashboard.graphs
+                  .where((graph) => graph.type != GraphType.liveForce)
+                  .map((graph) => GraphRenderer(graph: graph)),
+              //--------------------------------
+              // CURRENT FORCE
+              //--------------------------------
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
 
-                icon: const Icon(Icons.picture_as_pdf),
+                  child: Column(
+                    children: [
+                      const Text(
+                        "Current Force",
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
 
-                label: const Text("Generate PDF"),
+                      const SizedBox(height: 20),
+
+                      Text(
+                        dashboardNotifier.currentPlugin.currentForce
+                            .toStringAsFixed(0),
+                        style: const TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.teal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
 
-            const SizedBox(height: 10),
+              const SizedBox(height: 20),
 
-            //--------------------------------
-            // HISTORY
-            //--------------------------------
-            SizedBox(
-              width: double.infinity,
+              //--------------------------------
+              // ANALYTICS
+              //--------------------------------
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
 
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  context.go('/history');
-                },
+                  child: Column(
+                    children: [
+                      const Text(
+                        "Usage Analytics",
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
 
-                icon: const Icon(Icons.history),
+                      const SizedBox(height: 20),
 
-                label: const Text('Procedure History'),
+                      ...dashboard.metrics.map(
+                        (metric) => ListTile(
+                          leading: const Icon(Icons.analytics),
+                          title: Text(metric.label),
+                          trailing: Text(metric.value),
+                        ),
+                      ),
+
+                      ListTile(
+                        leading: const Icon(Icons.bar_chart),
+                        title: const Text("Average Force"),
+                        trailing: Text(
+                          dashboard.averageForce.toStringAsFixed(1),
+                        ),
+                      ),
+
+                      ListTile(
+                        leading: const Icon(Icons.trending_up),
+                        title: const Text("Maximum Force"),
+                        trailing: Text(dashboard.maxForce.toStringAsFixed(1)),
+                      ),
+
+                      ListTile(
+                        leading: const Icon(Icons.timer),
+                        title: const Text("Duration"),
+                        trailing: Text("${dashboard.usageDuration.inSeconds}s"),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
 
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-            //--------------------------------
-            // END PROCEDURE
-            //--------------------------------
-            SizedBox(
-              width: double.infinity,
-
-              child: dashboard.procedureEnded
-                  ? FilledButton.icon(
-                      onPressed: null,
-
-                      icon: const Icon(Icons.check_circle),
-
-                      label: const Text('Procedure Ended'),
-                    )
-                  : ElevatedButton.icon(
-                      onPressed: () async {
-                        await ref
-                            .read(dashboardProvider.notifier)
-                            .stopMonitoring();
-
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Procedure Saved')),
-                          );
-                        }
-                      },
-
-                      icon: const Icon(Icons.stop),
-
-                      label: const Text('End Procedure'),
+              //--------------------------------
+              // PATIENT / DOCTOR / DEVICE
+              //--------------------------------
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.person),
+                      title: const Text("Patient"),
+                      subtitle: Text(
+                        session.patient?.patientName ?? "No Patient",
+                      ),
                     ),
-            ),
-            const SizedBox(height: 30),
-          ],
+
+                    ListTile(
+                      leading: const Icon(Icons.local_hospital),
+                      title: const Text("Doctor"),
+                      subtitle: Text(session.doctor?.doctorName ?? "No Doctor"),
+                    ),
+
+                    ListTile(
+                      leading: SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: SvgPicture.asset(
+                          dashboardNotifier.currentPlugin.imageAsset,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      title: const Text("Selected Device"),
+                      subtitle: Text(
+                        dashboard.selectedDeviceName,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              //--------------------------------
+              // GENERATE PDF
+              //--------------------------------
+              SizedBox(
+                width: double.infinity,
+
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    final file = await pdfService.generateReport(
+                      session: session,
+                      totalPresses: dashboard.totalPressCount,
+                      totalSamples: dashboard.primaryMetricCount,
+                      averageForce: dashboard.averageForce,
+                      maximumForce: dashboard.maxForce,
+                      duration: dashboard.usageDuration,
+                    );
+
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Saved: ${file.path}')),
+                      );
+                    }
+                  },
+
+                  icon: const Icon(Icons.picture_as_pdf),
+
+                  label: const Text("Generate PDF"),
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              //--------------------------------
+              // HISTORY
+              //--------------------------------
+              SizedBox(
+                width: double.infinity,
+
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    context.go('/history');
+                  },
+
+                  icon: const Icon(Icons.history),
+
+                  label: const Text('Procedure History'),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              //--------------------------------
+              // END PROCEDURE
+              //--------------------------------
+              SizedBox(
+                width: double.infinity,
+
+                child: dashboard.procedureEnded
+                    ? FilledButton.icon(
+                        onPressed: null,
+
+                        icon: const Icon(Icons.check_circle),
+
+                        label: const Text('Procedure Ended'),
+                      )
+                    : ElevatedButton.icon(
+                        onPressed: () async {
+                          await _endProcedure(context, dashboardNotifier);
+                        },
+                        icon: const Icon(Icons.stop),
+                        label: const Text('End Procedure'),
+                      ),
+              ),
+              const SizedBox(height: 30),
+            ],
+          ),
         ),
       ),
     );

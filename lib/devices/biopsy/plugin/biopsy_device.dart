@@ -12,10 +12,12 @@ import '../../../graphs/models/event_force.dart';
 import '../../../models/timeline_event_model.dart';
 import '../../../core/enums/biopsy_state.dart';
 import 'package:flutter/material.dart';
+import '../../../models/device_data_model.dart';
 
 class BiopsyDevice implements SurgicalDevice {
   final BiopsyProcessor _processor = BiopsyProcessor();
   final BiopsyAnalytics deviceAnalytics = BiopsyAnalytics();
+  double _currentForce = 0;
   @override
   DeviceInfo get info => DeviceRegistry.get(DeviceType.biopsyGun);
   @override
@@ -25,6 +27,8 @@ class BiopsyDevice implements SurgicalDevice {
   String get primaryMetricLabel => "Samples";
   @override
   String get statusCardTitle => "Biopsy Status";
+  @override
+  double get currentForce => _currentForce;
   @override
   String get imageAsset => "assets/device_images/biopsy_device.svg";
 
@@ -57,14 +61,18 @@ class BiopsyDevice implements SurgicalDevice {
   }
 
   @override
-  DeviceResult handleClick() {
-    final result = _processor.handleClick();
+  DeviceResult processSensors(DeviceDataModel data) {
+    // Live force for dashboard/graphs
+    _currentForce = data.fsr1Value.toDouble();
+
+    // Let the processor handle the complete state machine
+    final biopsyResult = _processor.processSensors(data);
 
     return DeviceResult(
-      state: result.state.name,
-      primaryCount: result.sampleCount,
+      state: biopsyResult.state.name,
+      primaryCount: biopsyResult.sampleCount,
       primaryLabel: "Samples",
-      completedEvent: result.completedEvent,
+      completedEvent: biopsyResult.completedEvent,
     );
   }
 
@@ -97,9 +105,6 @@ class BiopsyDevice implements SurgicalDevice {
   void reset() {
     _processor.reset();
   }
-
-  @override
-  void processSensorData(dynamic data) {}
 
   @override
   Map<String, dynamic> get analytics => {

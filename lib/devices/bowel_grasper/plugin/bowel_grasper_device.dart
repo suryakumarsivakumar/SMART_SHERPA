@@ -7,8 +7,13 @@ import '../../core/device_metric.dart';
 import '../../../graphs/models/device_graph.dart';
 import '../../core/empty_procedure_analytics.dart';
 import 'package:flutter/material.dart';
+import '../../../models/device_data_model.dart';
 
 class BowelGrasperDevice implements SurgicalDevice {
+  double _currentForce = 0;
+
+  @override
+  double get currentForce => _currentForce;
   @override
   DeviceInfo get info => DeviceRegistry.get(DeviceType.bowelGrasper);
   @override
@@ -29,19 +34,16 @@ class BowelGrasperDevice implements SurgicalDevice {
   void reset() {}
 
   @override
-  void processSensorData(dynamic data) {}
-
-  @override
   Map<String, dynamic> get analytics => {'grasps': 0, 'duration': 0};
 
   // Temporary implementations
   @override
-  DeviceResult handleClick() {
-    return const DeviceResult(
-      state: 'free',
-      primaryCount: 0,
-      primaryLabel: 'Grasps',
-    );
+  DeviceResult processSensors(DeviceDataModel data) {
+    _currentForce = data.fsr1Value > data.fsr2Value
+        ? data.fsr1Value.toDouble()
+        : data.fsr2Value.toDouble();
+
+    return result;
   }
 
   @override

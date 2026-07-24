@@ -19,6 +19,9 @@ import 'service_provider.dart';
 import 'session_provider.dart';
 import '../devices/core/surgical_device.dart';
 import 'package:flutter/material.dart';
+import '../services/voice/speech_service.dart';
+import '../services/voice/voice_command_parser.dart';
+import '../services/voice/voice_manager.dart';
 
 final dashboardProvider =
     StateNotifierProvider<DashboardNotifier, DashboardState>((ref) {
@@ -28,6 +31,7 @@ final dashboardProvider =
 class DashboardNotifier extends StateNotifier<DashboardState> {
   DashboardNotifier(this._service, this.ref) : super(DashboardState.initial()) {
     _deviceManager = DeviceManager();
+    _initializeVoice();
   }
 
   final DateFormat _dateTimeFormat = DateFormat('dd-MM-yyyy HH:mm:ss');
@@ -59,27 +63,45 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
 
   List<DeviceMetric> get metrics => _deviceManager.currentPlugin.metrics;
 
-  bool _previousClick = false;
-
   Timer? _firedTimer;
 
   SessionModel? currentSession;
 
   StreamSubscription? _subscription;
+  bool _isPaused = false;
 
   int _pressCount = 0;
 
-  double _maxForce = 0;
-
   double _forceSum = 0;
 
-  int _sampleCount = 0;
+  double _maxForce = 0;
+
+  int _forceSamples = 0;
 
   DateTime? _startTime;
 
+  final SpeechService _speechService = SpeechService();
+
+  late final VoiceManager _voiceManager = VoiceManager(
+    speechService: _speechService,
+    parser: VoiceCommandParser(),
+  );
   // ===================================================
   // CONNECTION TEST ONLY
   // ===================================================
+  Future<void> _initializeVoice() async {
+    try {
+      await _voiceManager.initialize(onCommand: _handleVoiceCommand);
+
+      debugPrint("Voice Manager Initialized");
+
+      await _voiceManager.startListening();
+
+      debugPrint("Voice Listening Started");
+    } catch (e) {
+      debugPrint("Voice Initialization Failed: $e");
+    }
+  }
 
   Future<bool> checkConnectionOnly() async {
     return await _service.testConnection();
@@ -89,6 +111,59 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
     _deviceManager.selectDevice(type);
 
     _updateSelectedDeviceState();
+  }
+
+  void _handleVoiceCommand(VoiceCommand command) {
+    switch (command.action) {
+      case VoiceAction.selectDevice:
+        if (command.device != null) {
+          debugPrint("VOICE → Select Device: ${command.device}");
+
+          selectDevice(command.device!);
+        }
+        break;
+
+      case VoiceAction.startProcedure:
+        debugPrint("VOICE → Start Procedure");
+
+        startMonitoring();
+        break;
+
+      case VoiceAction.pauseProcedure:
+        debugPrint("VOICE → Pause Procedure");
+
+        pauseMonitoring();
+
+        break;
+
+      case VoiceAction.resumeProcedure:
+        debugPrint("VOICE → Resume Procedure");
+
+        resumeMonitoring();
+
+        break;
+
+      case VoiceAction.endProcedure:
+        debugPrint("VOICE → End Procedure");
+
+        stopMonitoring();
+        break;
+
+      case VoiceAction.generatePdf:
+        debugPrint("VOICE → Generate PDF");
+
+        break;
+
+      case VoiceAction.openHistory:
+        debugPrint("VOICE → Open History");
+
+        break;
+
+      case VoiceAction.unknown:
+        debugPrint("VOICE → Unknown Command");
+
+        break;
+    }
   }
 
   void _updateSelectedDeviceState() {
@@ -116,7 +191,7 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
     _pressCount = 0;
     _maxForce = 0;
     _forceSum = 0;
-    _sampleCount = 0;
+    _forceSamples = 0;
 
     if (_deviceManager.currentDevice != DeviceType.unknown) {
       _deviceManager.currentPlugin.reset();
@@ -125,7 +200,6 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
     final analytics = _deviceManager.currentPlugin.procedureAnalytics;
 
     analytics.clear();
-    _previousClick = false;
 
     _graphPoints.clear();
 
@@ -219,81 +293,78 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
     return true;
   }
 
+  void pauseMonitoring() {
+    if (_isPaused) {
+      debugPrint("Already paused.");
+      return;
+    }
+
+    _isPaused = true;
+
+    state = state.copyWith(isPaused: true, currentState: "PAUSED");
+
+    debugPrint("Procedure Paused");
+  }
+
+  void resumeMonitoring() {
+    if (!_isPaused) {
+      debugPrint("Already running.");
+      return;
+    }
+
+    _isPaused = false;
+
+    state = state.copyWith(
+      isPaused: false,
+      currentState: currentPlugin.result.state.toUpperCase(),
+    );
+
+    debugPrint("Procedure Resumed");
+  }
+
   void _processData(DeviceDataModel data) {
+    state = state.copyWith(latestData: data);
     if (_deviceManager.currentDevice == DeviceType.unknown) {
       return;
     }
-    print('CLICK=${data.click}  VALUE=${data.value}  STATE=${data.state}');
-    if (data.click && !_previousClick) {
-      print('CLICK DETECTED');
+    if (_isPaused) {
+      return;
+    }
+    final result = _deviceManager.currentPlugin.processSensors(data);
+
+    if (result.completedEvent) {
       _pressCount++;
 
-      final result = _deviceManager.currentPlugin.handleClick();
-      print(
-        '${_deviceManager.currentInfo.displayName} '
-        'STATE=${result.state} '
-        'COUNT=${result.primaryCount}',
+      currentPlugin.procedureAnalytics.recordEvent(
+        eventNumber: result.primaryCount,
+        peakForce: currentPlugin.currentForce,
+        timestamp: DateTime.now(),
       );
-
-      final analytics = _deviceManager.currentPlugin.procedureAnalytics;
-
-      if (result.completedEvent) {
-        analytics.recordEvent(
-          eventNumber: result.primaryCount,
-          peakForce: data.value.toDouble(),
-          timestamp: DateTime.now(),
-        );
-      }
-      if (result.state.toUpperCase() == "FIRED") {
-        _firedTimer?.cancel();
-
-        _firedTimer = Timer(const Duration(seconds: 5), () {
-          _deviceManager.currentPlugin.setFree();
-
-          state = state.copyWith(
-            currentState: _deviceManager.currentPlugin.result.state
-                .toUpperCase(),
-          );
-        });
-      }
-      if (result.completedEvent) {
-        final eventText =
-            _deviceManager.currentPlugin.primaryMetricLabel == "Firings"
-            ? "Fire ${result.primaryCount} Completed"
-            : "Sample ${result.primaryCount} Collected";
-
-        ref
-            .read(sessionProvider.notifier)
-            .recordEvent(
-              device: _deviceManager.currentInfo.displayName,
-              event: eventText,
-            );
-      }
     }
 
-    _previousClick = data.click;
+    _forceSamples++;
 
-    _sampleCount++;
+    final liveForce = currentPlugin.currentForce;
 
-    _forceSum += data.value;
+    _forceSum += liveForce;
 
     _graphX++;
 
-    _graphPoints.add(GraphPoint(x: _graphX, y: data.value.toDouble()));
+    _graphPoints.add(GraphPoint(x: _graphX, y: liveForce));
 
     if (_graphPoints.length > 100) {
       _graphPoints.removeAt(0);
     }
 
-    if (data.value > _maxForce) {
-      _maxForce = data.value.toDouble();
+    if (liveForce > _maxForce) {
+      _maxForce = liveForce;
     }
 
     _analyticsRepository.saveForce(
-      ForceDataModel(force: data.value.toDouble(), timestamp: DateTime.now()),
+      ForceDataModel(force: liveForce, timestamp: DateTime.now()),
     );
 
-    final average = _forceSum / _sampleCount;
+    final average = _forceSamples == 0 ? 0.0 : _forceSum / _forceSamples;
 
     final duration = DateTime.now().difference(_startTime!);
 
@@ -302,7 +373,7 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
       graphPoints: List.from(_graphPoints),
       metrics: List.from(_deviceManager.currentPlugin.metrics),
       graphs: _deviceManager.currentPlugin.buildGraphs(),
-      biopsySampleCount: _deviceManager.currentPlugin.result.primaryCount,
+      primaryMetricCount: _deviceManager.currentPlugin.result.primaryCount,
       latestData: data,
       totalPressCount: _pressCount,
       averageForce: average,
@@ -322,8 +393,8 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
 
       currentSession!
         ..totalPressCount = _pressCount
-        ..totalSamples = state.biopsySampleCount
-        ..averageForce = (_sampleCount == 0) ? 0 : _forceSum / _sampleCount
+        ..totalSamples = state.primaryMetricCount
+        ..averageForce = (_forceSamples == 0) ? 0 : _forceSum / _forceSamples
         ..maxForce = _maxForce
         ..durationSeconds = DateTime.now().difference(_startTime!).inSeconds
         ..endTime = DateTime.now()

@@ -9,7 +9,7 @@ class BiopsyResult {
   final bool completedEvent;
 
   // Trigger hold duration
-  final double durationMs;
+  final int durationMs;
 
   const BiopsyResult({
     required this.state,

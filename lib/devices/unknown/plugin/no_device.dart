@@ -7,6 +7,7 @@ import '../../core/device_metric.dart';
 import '../../../graphs/models/device_graph.dart';
 import '../../core/empty_procedure_analytics.dart';
 import 'package:flutter/material.dart';
+import '../../../models/device_data_model.dart';
 
 class NoDevice implements SurgicalDevice {
   @override
@@ -38,15 +39,14 @@ class NoDevice implements SurgicalDevice {
   void reset() {}
 
   @override
-  void processSensorData(dynamic data) {}
-
-  @override
-  DeviceResult handleClick() {
+  DeviceResult processSensors(DeviceDataModel data) {
     return result;
   }
 
   @override
   void setFree() {}
+  @override
+  double get currentForce => 0;
 
   @override
   Map<String, dynamic> get analytics => {};

@@ -1,3 +1,4 @@
+import '../../../models/device_data_model.dart';
 import '../../core/enums/stapler_state.dart';
 import 'stapler_result.dart';
 
@@ -6,7 +7,7 @@ class StaplerProcessor {
 
   int _fireCount = 0;
 
-  DateTime? _idleTime;
+  DateTime? _firedAt;
 
   StaplerResult get result => StaplerResult(
     state: _state,
@@ -14,30 +15,46 @@ class StaplerProcessor {
     completedEvent: false,
   );
 
-  void reset() {
-    _state = StaplerState.idle;
-    _fireCount = 0;
-    _idleTime = DateTime.now();
-  }
-
-  StaplerResult handleClick() {
+  StaplerResult processSensors(DeviceDataModel data) {
+    bool completedEvent = false;
     final now = DateTime.now();
 
-    _idleTime ??= now;
+    switch (_state) {
+      case StaplerState.idle:
+        // Fire when FSR2 is pressed
+        if (data.fsr2Pressed) {
+          _state = StaplerState.fired;
+          _fireCount++;
+          _firedAt = now;
+          completedEvent = true;
+        }
+        break;
 
-    _fireCount++;
-
-    _state = StaplerState.fired;
+      case StaplerState.fired:
+        // Stay fired for 1 second
+        if (_firedAt != null &&
+            now.difference(_firedAt!).inMilliseconds >= 1000) {
+          _state = StaplerState.idle;
+          _firedAt = null;
+        }
+        break;
+    }
 
     return StaplerResult(
       state: _state,
       fireCount: _fireCount,
-      completedEvent: true,
+      completedEvent: completedEvent,
     );
   }
 
   void setIdle() {
     _state = StaplerState.idle;
-    _idleTime = DateTime.now();
+    _firedAt = null;
+  }
+
+  void reset() {
+    _state = StaplerState.idle;
+    _fireCount = 0;
+    _firedAt = null;
   }
 }

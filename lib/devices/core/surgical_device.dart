@@ -4,6 +4,7 @@ import 'device_metric.dart';
 import '../../graphs/models/device_graph.dart';
 import 'procedure_analytics.dart';
 import 'package:flutter/material.dart';
+import '../../../models/device_data_model.dart';
 
 abstract class SurgicalDevice {
   DeviceInfo get info;
@@ -16,16 +17,14 @@ abstract class SurgicalDevice {
   IconData get stateIcon;
   DeviceResult get result;
   Color get stateColor;
-
+  double get currentForce;
   void onSelected();
 
   void onDeselected();
 
   void reset();
 
-  void processSensorData(dynamic data);
-
-  DeviceResult handleClick();
+  DeviceResult processSensors(DeviceDataModel data);
 
   void setFree();
 

@@ -79,7 +79,7 @@ dependencies:
   file_saver: ^0.2.14
   flutter_svg: ^2.2.1
   
-  
+  speech_to_text: ^7.3.0
 
   
   
