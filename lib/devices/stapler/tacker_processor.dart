@@ -1,46 +1,43 @@
-import '../../../models/device_data_model.dart';
-import '../../core/enums/stapler_state.dart';
-import 'stapler_result.dart';
+import '../../../services/sensor/sensor_processor.dart';
+import '../../core/enums/tacker_state.dart';
+import 'tacker_result.dart';
 
-class StaplerProcessor {
-  StaplerState _state = StaplerState.idle;
+class TackerProcessor {
+  TackerState _state = TackerState.idle;
 
   int _fireCount = 0;
 
   DateTime? _firedAt;
 
-  StaplerResult get result => StaplerResult(
-    state: _state,
-    fireCount: _fireCount,
-    completedEvent: false,
-  );
+  TackerResult get result =>
+      TackerResult(state: _state, fireCount: _fireCount, completedEvent: false);
 
-  StaplerResult processSensors(DeviceDataModel data) {
+  TackerResult processSensors(SensorResult sensor) {
     bool completedEvent = false;
     final now = DateTime.now();
 
     switch (_state) {
-      case StaplerState.idle:
+      case TackerState.idle:
         // Fire when FSR2 is pressed
-        if (data.fsr2Pressed) {
-          _state = StaplerState.fired;
+        if (sensor.fsr2.pressed) {
+          _state = TackerState.fired;
           _fireCount++;
           _firedAt = now;
           completedEvent = true;
         }
         break;
 
-      case StaplerState.fired:
+      case TackerState.fired:
         // Stay fired for 1 second
         if (_firedAt != null &&
             now.difference(_firedAt!).inMilliseconds >= 1000) {
-          _state = StaplerState.idle;
+          _state = TackerState.idle;
           _firedAt = null;
         }
         break;
     }
 
-    return StaplerResult(
+    return TackerResult(
       state: _state,
       fireCount: _fireCount,
       completedEvent: completedEvent,
@@ -48,12 +45,12 @@ class StaplerProcessor {
   }
 
   void setIdle() {
-    _state = StaplerState.idle;
+    _state = TackerState.idle;
     _firedAt = null;
   }
 
   void reset() {
-    _state = StaplerState.idle;
+    _state = TackerState.idle;
     _fireCount = 0;
     _firedAt = null;
   }

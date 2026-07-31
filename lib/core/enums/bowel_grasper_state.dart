@@ -1,0 +1,1 @@
+enum BowelGrasperState { release, hold }

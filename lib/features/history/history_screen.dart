@@ -27,7 +27,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final sessions = sessionBox.values.toList().reversed.toList();
-    print('History Sessions Count: ${sessions.length}');
 
     return Scaffold(
       appBar: AppBar(
@@ -158,11 +157,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               child: ElevatedButton.icon(
                                 onPressed: () async {
                                   try {
-                                    print('PDF BUTTON PRESSED');
-
                                     final pdfService = ref.read(pdfProvider);
 
-                                    print('GENERATING PDF...');
                                     final file = await pdfService
                                         .generateSessionReport(session);
 
@@ -176,8 +172,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                       );
                                     }
                                   } catch (e) {
-                                    print('Error generating PDF: $e');
-
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(
                                         context,

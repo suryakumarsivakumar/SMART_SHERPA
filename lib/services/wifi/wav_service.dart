@@ -23,12 +23,8 @@ class WavService {
 
       await file.writeAsBytes(wavBytes);
 
-      print("WAV Saved To:");
-      print(file.path);
-
       return file;
     } catch (e) {
-      print("WAV Save Error: $e");
       return null;
     }
   }

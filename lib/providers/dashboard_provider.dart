@@ -82,6 +82,33 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
 
   final SpeechService _speechService = SpeechService();
 
+  String _deviceTypeToName(DeviceType type) {
+    switch (type) {
+      case DeviceType.biopsyGun:
+        return "Biopsy Device";
+      case DeviceType.bowelGrasper:
+        return "Bowel Grasper";
+      case DeviceType.dissector:
+        return "Dissector";
+      case DeviceType.trocar:
+        return "Trocar";
+      case DeviceType.tacker:
+        return "Tacker";
+      case DeviceType.forceps:
+        return "Forceps";
+      case DeviceType.needleHolder:
+        return "Needle Holder";
+      case DeviceType.suction:
+        return "Suction";
+      case DeviceType.scissors:
+        return "Scissors";
+      case DeviceType.clipApplier:
+        return "Clip Applier";
+      default:
+        return "Unknown";
+    }
+  }
+
   late final VoiceManager _voiceManager = VoiceManager(
     speechService: _speechService,
     parser: VoiceCommandParser(),
@@ -108,6 +135,18 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
   }
 
   void selectDevice(DeviceType type) {
+    final deviceName = _deviceTypeToName(type);
+
+    final session = ref.read(sessionProvider);
+
+    if (!session.selectedDevices.contains(deviceName)) {
+      debugPrint("Device not selected for today's surgery.");
+
+      return;
+    }
+
+    ref.read(sessionProvider.notifier).selectCurrentDevice(deviceName);
+
     _deviceManager.selectDevice(type);
 
     _updateSelectedDeviceState();
@@ -125,6 +164,14 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
 
       case VoiceAction.startProcedure:
         debugPrint("VOICE → Start Procedure");
+
+        final session = ref.read(sessionProvider);
+
+        if (session.startTime != null) {
+          debugPrint("Procedure already started.");
+
+          break;
+        }
 
         startMonitoring();
         break;
@@ -226,13 +273,13 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
 
       doctorId: session.doctor?.doctorId ?? 'UNKNOWN_DOCTOR',
 
-      deviceId: session.deviceName ?? 'BIOPSY_DEVICE',
+      deviceId: session.currentDevice ?? 'NO_DEVICE',
 
       patientName: session.patient?.patientName ?? 'Unknown Patient',
 
       doctorName: session.doctor?.doctorName ?? 'Unknown Doctor',
 
-      deviceName: session.deviceName ?? 'Unknown Device',
+      deviceName: session.currentDevice ?? 'No Device Selected',
 
       uhid: session.patient?.uhid ?? '',
 
@@ -289,6 +336,8 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
     _service.startMonitoring();
 
     _subscription = _service.dataStream.listen(_processData);
+
+    state = state.copyWith(procedureStarted: true);
 
     return true;
   }
@@ -409,5 +458,7 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
     } else {}
 
     state = state.copyWith(procedureEnded: true);
+
+    ref.read(sessionProvider.notifier).selectCurrentDevice("");
   }
 }

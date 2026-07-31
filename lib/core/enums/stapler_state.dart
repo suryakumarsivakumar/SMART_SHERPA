@@ -1,1 +1,0 @@
-enum StaplerState { idle, fired }

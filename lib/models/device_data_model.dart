@@ -7,15 +7,9 @@ class DeviceDataModel {
 
   // FSR 1
   final int fsr1Value;
-  final String fsr1State;
-  final bool fsr1Pressed;
-  final bool fsr1Click;
 
   // FSR 2
   final int fsr2Value;
-  final String fsr2State;
-  final bool fsr2Pressed;
-  final bool fsr2Click;
 
   // Audio
   final double audioRms;
@@ -35,14 +29,8 @@ class DeviceDataModel {
     required this.batteryCritical,
 
     required this.fsr1Value,
-    required this.fsr1State,
-    required this.fsr1Pressed,
-    required this.fsr1Click,
 
     required this.fsr2Value,
-    required this.fsr2State,
-    required this.fsr2Pressed,
-    required this.fsr2Click,
 
     required this.audioRms,
     required this.audioPeak,
@@ -67,14 +55,8 @@ class DeviceDataModel {
       batteryCritical: battery['critical'] ?? false,
 
       fsr1Value: fsr1['value'] ?? 0,
-      fsr1State: fsr1['state'] ?? "No Press",
-      fsr1Pressed: fsr1['pressed'] ?? false,
-      fsr1Click: fsr1['click'] ?? false,
 
       fsr2Value: fsr2['value'] ?? 0,
-      fsr2State: fsr2['state'] ?? "No Press",
-      fsr2Pressed: fsr2['pressed'] ?? false,
-      fsr2Click: fsr2['click'] ?? false,
 
       audioRms: (audio['rms'] ?? 0).toDouble(),
       audioPeak: audio['peak'] ?? 0,

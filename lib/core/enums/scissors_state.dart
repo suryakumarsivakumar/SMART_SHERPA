@@ -1,0 +1,1 @@
+enum ScissorsState { free, cut }

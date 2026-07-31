@@ -33,9 +33,9 @@ class DeviceRegistry {
       color: Colors.orange,
     ),
 
-    DeviceType.stapler: DeviceInfo(
-      type: DeviceType.stapler,
-      displayName: 'Surgical Stapler',
+    DeviceType.tacker: DeviceInfo(
+      type: DeviceType.tacker,
+      displayName: 'Tacker',
       icon: Icons.construction,
       color: Colors.deepOrange,
       supportsVoice: true,

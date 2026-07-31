@@ -78,6 +78,7 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboard = ref.watch(dashboardProvider);
     final session = ref.watch(sessionProvider);
+    final procedureStarted = session.startTime != null;
     final pdfService = ref.read(pdfProvider);
     final dashboardNotifier = ref.read(dashboardProvider.notifier);
     final data = dashboard.latestData;
@@ -97,7 +98,11 @@ class DashboardScreen extends ConsumerWidget {
               _handleBack(context, ref, dashboard);
             },
           ),
-          title: Text("${dashboard.selectedDeviceName} Dashboard"),
+          title: Text(
+            dashboard.selectedDevice == DeviceType.unknown
+                ? "SMART Dashboard"
+                : "${dashboard.selectedDeviceName} Dashboard",
+          ),
         ),
 
         body: SingleChildScrollView(
@@ -105,17 +110,64 @@ class DashboardScreen extends ConsumerWidget {
 
           child: Column(
             children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Icon(
+                        dashboard.procedureEnded
+                            ? Icons.check_circle
+                            : procedureStarted
+                            ? Icons.play_circle_fill
+                            : Icons.mic,
+                        size: 60,
+                        color: dashboard.procedureEnded
+                            ? Colors.redAccent
+                            : procedureStarted
+                            ? Colors.greenAccent
+                            : Colors.orangeAccent,
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      Text(
+                        dashboard.procedureEnded
+                            ? "Procedure Ended"
+                            : procedureStarted
+                            ? "Procedure Running"
+                            : "Procedure Monitoring Not Started",
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      Text(
+                        dashboard.procedureEnded
+                            ? "Monitoring has stopped. You can now generate the PDF report or view the procedure history."
+                            : procedureStarted
+                            ? "Monitoring is active."
+                            : "Say 'SMART start procedure' to begin monitoring.",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 16, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               //--------------------------------
               // DEVICE STATE
               //--------------------------------
               if (dashboard.selectedDevice == DeviceType.unknown)
                 Card(
-                  color: Colors.orange.shade50,
-                  child: const Padding(
+                  child: Padding(
                     padding: EdgeInsets.all(20),
                     child: Column(
                       children: [
-                        Icon(Icons.mic, size: 48, color: Colors.orange),
+                        Icon(Icons.mic, size: 60, color: Colors.orangeAccent),
                         SizedBox(height: 12),
                         Text(
                           "No Device Selected",
@@ -126,8 +178,11 @@ class DashboardScreen extends ConsumerWidget {
                         ),
                         SizedBox(height: 8),
                         Text(
-                          "Waiting for voice command...",
+                          procedureStarted
+                              ? "Say 'SMART biopsy device' to begin monitoring the selected instrument."
+                              : "Start the procedure first, then say 'SMART biopsy device'.",
                           textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 16, color: Colors.white70),
                         ),
                       ],
                     ),
@@ -394,22 +449,24 @@ class DashboardScreen extends ConsumerWidget {
                 width: double.infinity,
 
                 child: ElevatedButton.icon(
-                  onPressed: () async {
-                    final file = await pdfService.generateReport(
-                      session: session,
-                      totalPresses: dashboard.totalPressCount,
-                      totalSamples: dashboard.primaryMetricCount,
-                      averageForce: dashboard.averageForce,
-                      maximumForce: dashboard.maxForce,
-                      duration: dashboard.usageDuration,
-                    );
+                  onPressed: dashboard.procedureEnded
+                      ? () async {
+                          final file = await pdfService.generateReport(
+                            session: session,
+                            totalPresses: dashboard.totalPressCount,
+                            totalSamples: dashboard.primaryMetricCount,
+                            averageForce: dashboard.averageForce,
+                            maximumForce: dashboard.maxForce,
+                            duration: dashboard.usageDuration,
+                          );
 
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Saved: ${file.path}')),
-                      );
-                    }
-                  },
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text("Saved: ${file.path}")),
+                            );
+                          }
+                        }
+                      : null,
 
                   icon: const Icon(Icons.picture_as_pdf),
 
@@ -426,10 +483,11 @@ class DashboardScreen extends ConsumerWidget {
                 width: double.infinity,
 
                 child: OutlinedButton.icon(
-                  onPressed: () {
-                    context.go('/history');
-                  },
-
+                  onPressed: dashboard.procedureEnded
+                      ? () {
+                          context.go('/history');
+                        }
+                      : null,
                   icon: const Icon(Icons.history),
 
                   label: const Text('Procedure History'),

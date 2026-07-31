@@ -75,9 +75,35 @@ class PdfSections {
         'DEVICE INFORMATION',
         style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 16),
       ),
-      pw.SizedBox(height: 8),
 
-      pw.Text('Device Name : ${data.deviceName}'),
+      pw.SizedBox(height: 10),
+
+      //------------------------------------------------
+      // Devices prepared before surgery
+      //------------------------------------------------
+      pw.Text(
+        'Devices Prepared For This Procedure',
+        style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+      ),
+
+      pw.SizedBox(height: 6),
+
+      ...data.selectedDevices.map((device) => pw.Bullet(text: device)),
+
+      pw.SizedBox(height: 12),
+
+      //------------------------------------------------
+      // Final active device
+      //------------------------------------------------
+      pw.Text(
+        'Final Active Device',
+        style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+      ),
+
+      pw.Text(data.deviceName),
+
+      pw.SizedBox(height: 6),
+
       pw.Text('Device ID : ${data.deviceId}'),
 
       pw.Divider(),

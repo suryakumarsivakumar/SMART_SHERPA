@@ -1,0 +1,1 @@
+enum TackerState { idle, fired }

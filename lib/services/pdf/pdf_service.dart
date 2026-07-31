@@ -60,8 +60,9 @@ class PdfService {
       //-----------------------------
       // Device
       //-----------------------------
-      deviceName: session.deviceName ?? '',
-      deviceId: session.deviceName ?? '',
+      deviceName: session.currentDevice ?? 'No Device Selected',
+      deviceId: session.currentDevice ?? 'No Device Selected',
+      selectedDevices: session.selectedDevices,
 
       //-----------------------------
       // Analytics
@@ -138,7 +139,7 @@ class PdfService {
       //-----------------------------
       deviceName: session.deviceName,
       deviceId: session.deviceId,
-
+      selectedDevices: [session.deviceName],
       //-----------------------------
       // Analytics
       //-----------------------------

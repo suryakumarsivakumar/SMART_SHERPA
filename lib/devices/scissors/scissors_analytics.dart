@@ -1,0 +1,50 @@
+import '../../graphs/models/event_force.dart';
+import '../../models/timeline_event_model.dart';
+import '../core/procedure_analytics.dart';
+
+class ScissorsAnalytics implements ProcedureAnalytics {
+  final List<EventForce> _forceHistory = [];
+
+  final List<TimelineEventModel> _timeline = [];
+
+  List<EventForce> get forceHistory => List.unmodifiable(_forceHistory);
+
+  List<TimelineEventModel> get timeline => List.unmodifiable(_timeline);
+
+  @override
+  void recordEvent({
+    required int eventNumber,
+    required double peakForce,
+    required DateTime timestamp,
+  }) {
+    addCut(cutNumber: eventNumber, peakForce: peakForce, timestamp: timestamp);
+  }
+
+  void addCut({
+    required int cutNumber,
+    required double peakForce,
+    required DateTime timestamp,
+  }) {
+    if (cutNumber <= 0) return;
+
+    if (_forceHistory.isNotEmpty && _forceHistory.last.event == cutNumber) {
+      return;
+    }
+
+    _forceHistory.add(EventForce(event: cutNumber, peakForce: peakForce));
+
+    _timeline.add(
+      TimelineEventModel(
+        device: "Scissors",
+        event: "Cut $cutNumber Completed",
+        timestamp: timestamp,
+      ),
+    );
+  }
+
+  @override
+  void clear() {
+    _forceHistory.clear();
+    _timeline.clear();
+  }
+}

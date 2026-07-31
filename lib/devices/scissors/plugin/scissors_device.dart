@@ -6,55 +6,70 @@ import '../../../graphs/models/device_graph.dart';
 import '../../core/device_result.dart';
 import '../../core/device_metric.dart';
 import '../../../graphs/graph_type.dart';
-import '../stapler_processor.dart';
-import '../stapler_analytics.dart';
+import '../scissors_processor.dart';
+import '../scissors_analytics.dart';
 import '../../../graphs/models/event_force.dart';
 import '../../../models/timeline_event_model.dart';
 import 'package:flutter/material.dart';
-import '../../../core/enums/stapler_state.dart';
+import '../../../core/enums/scissors_state.dart';
 import '../../../models/device_data_model.dart';
+import '../../../services/sensor/sensor_processor.dart';
+import '../../../services/sensor/sensor_thresholds.dart';
 
-class StaplerDevice implements SurgicalDevice {
-  final StaplerProcessor _processor = StaplerProcessor();
-  final StaplerAnalytics deviceAnalytics = StaplerAnalytics();
+class ScissorsDevice implements SurgicalDevice {
+  final ScissorsProcessor _processor = ScissorsProcessor();
+
+  late final SensorProcessor _sensorProcessor = SensorProcessor(
+    thresholds: sensorThresholds,
+  );
+
+  final ScissorsAnalytics deviceAnalytics = ScissorsAnalytics();
+
   double _currentForce = 0;
 
   @override
-  DeviceInfo get info => DeviceRegistry.get(DeviceType.stapler);
+  DeviceInfo get info => DeviceRegistry.get(DeviceType.scissors);
+
+  @override
+  SensorThresholds get sensorThresholds => const SensorThresholds(
+    pressThreshold: 3600,
+    longPressDuration: Duration(milliseconds: 100),
+  );
 
   @override
   String get imageAsset => "assets/device_images/biopsy_device.svg";
 
   @override
-  String get statusCardTitle => "Stapler Status";
+  String get statusCardTitle => "Scissors Status";
 
   @override
   double get currentForce => _currentForce;
+
   @override
   IconData get stateIcon {
     switch (_processor.result.state) {
-      case StaplerState.idle:
-        return Icons.lock_open;
+      case ScissorsState.free:
+        return Icons.content_cut_outlined;
 
-      case StaplerState.fired:
-        return Icons.flash_on;
+      case ScissorsState.cut:
+        return Icons.content_cut;
     }
   }
 
   @override
   Color get stateColor {
     switch (_processor.result.state) {
-      case StaplerState.idle:
+      case ScissorsState.free:
         return Colors.green;
 
-      case StaplerState.fired:
+      case ScissorsState.cut:
         return Colors.red;
     }
   }
 
   @override
   void setFree() {
-    _processor.setIdle();
+    _processor.setFree();
   }
 
   @override
@@ -63,8 +78,8 @@ class StaplerDevice implements SurgicalDevice {
 
     return DeviceResult(
       state: result.state.name,
-      primaryCount: result.fireCount,
-      primaryLabel: 'Firings',
+      primaryCount: result.cutCount,
+      primaryLabel: "Cuts",
       completedEvent: false,
     );
   }
@@ -84,65 +99,65 @@ class StaplerDevice implements SurgicalDevice {
 
   @override
   DeviceResult processSensors(DeviceDataModel data) {
-    // Live force for graphs/dashboard
-    _currentForce = data.fsr2Value.toDouble();
+    // Uses ONLY the thumb sensor (FSR1)
+    _currentForce = data.fsr1Value.toDouble();
 
-    // Let the processor manage the state machine
-    final staplerResult = _processor.processSensors(data);
+    final sensorResult = _sensorProcessor.process(data);
+
+    final scissorsResult = _processor.processSensors(sensorResult);
 
     return DeviceResult(
-      state: staplerResult.state.name,
-      primaryCount: staplerResult.fireCount,
-      primaryLabel: "Fires",
-      completedEvent: staplerResult.completedEvent,
+      state: scissorsResult.state.name,
+      primaryCount: scissorsResult.cutCount,
+      primaryLabel: "Cuts",
+      completedEvent: scissorsResult.completedEvent,
     );
   }
 
   @override
   Map<String, dynamic> get analytics => {
-    'fireCount': _processor.result.fireCount,
+    'cutCount': _processor.result.cutCount,
     'state': _processor.result.state.name,
   };
 
   @override
   List<DeviceMetric> get metrics => [
     DeviceMetric(
-      label: 'Fire Count',
-      value: _processor.result.fireCount.toString(),
+      label: "Cut Count",
+      value: _processor.result.cutCount.toString(),
     ),
     DeviceMetric(
-      label: 'State',
+      label: "State",
       value: _processor.result.state.name.toUpperCase(),
     ),
   ];
 
   @override
-  String get dashboardTitle => 'SURGICAL STAPLER';
+  String get dashboardTitle => "SCISSORS";
 
   @override
-  String get primaryMetricLabel => 'Firings';
+  String get primaryMetricLabel => "Cuts";
 
   @override
   List<DeviceGraph> get graphs => buildGraphs();
+
   @override
   List<DeviceGraph> buildGraphs() {
     return [
       DeviceGraph(type: GraphType.liveForce, title: "Live Force"),
-
       DeviceGraph(
         type: GraphType.forceHistory,
-        title: "Fire Force History",
+        title: "Cut Force History",
         data: List<EventForce>.from(deviceAnalytics.forceHistory),
       ),
-
       DeviceGraph(
         type: GraphType.timeline,
-        title: "Fire Timeline",
+        title: "Cut Timeline",
         data: List<TimelineEventModel>.from(deviceAnalytics.timeline),
       ),
     ];
   }
 
   @override
-  StaplerAnalytics get procedureAnalytics => deviceAnalytics;
+  ScissorsAnalytics get procedureAnalytics => deviceAnalytics;
 }

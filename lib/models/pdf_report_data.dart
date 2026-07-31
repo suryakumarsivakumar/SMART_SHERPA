@@ -41,7 +41,7 @@ class PdfReportData {
 
   final String deviceName;
   final String deviceId;
-
+  final List<String> selectedDevices;
   // ===================================================
   // ANALYTICS
   // ===================================================
@@ -97,6 +97,7 @@ class PdfReportData {
 
     required this.deviceName,
     required this.deviceId,
+    required this.selectedDevices,
 
     required this.totalSamples,
     required this.totalPresses,

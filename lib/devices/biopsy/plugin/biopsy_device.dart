@@ -13,13 +13,24 @@ import '../../../models/timeline_event_model.dart';
 import '../../../core/enums/biopsy_state.dart';
 import 'package:flutter/material.dart';
 import '../../../models/device_data_model.dart';
+import '../../../services/sensor/sensor_thresholds.dart';
+import '../../../services/sensor/sensor_processor.dart';
 
 class BiopsyDevice implements SurgicalDevice {
   final BiopsyProcessor _processor = BiopsyProcessor();
+  late final SensorProcessor _sensorProcessor = SensorProcessor(
+    thresholds: sensorThresholds,
+  );
   final BiopsyAnalytics deviceAnalytics = BiopsyAnalytics();
   double _currentForce = 0;
   @override
   DeviceInfo get info => DeviceRegistry.get(DeviceType.biopsyGun);
+
+  @override
+  SensorThresholds get sensorThresholds => const SensorThresholds(
+    pressThreshold: 3600,
+    longPressDuration: Duration(milliseconds: 100),
+  );
   @override
   String get dashboardTitle => "BIOPSY DEVICE";
 
@@ -62,11 +73,14 @@ class BiopsyDevice implements SurgicalDevice {
 
   @override
   DeviceResult processSensors(DeviceDataModel data) {
-    // Live force for dashboard/graphs
+    // Live force for dashboard
     _currentForce = data.fsr1Value.toDouble();
 
-    // Let the processor handle the complete state machine
-    final biopsyResult = _processor.processSensors(data);
+    // Convert raw sensor values into events
+    final sensorResult = _sensorProcessor.process(data);
+
+    // Run the biopsy state machine
+    final biopsyResult = _processor.processSensors(sensorResult);
 
     return DeviceResult(
       state: biopsyResult.state.name,

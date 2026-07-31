@@ -21,6 +21,62 @@ class VoiceCommand {
   const VoiceCommand({required this.action, this.device});
 }
 
+// ==========================
+// Device Aliases
+// ==========================
+
+const List<String> biopsyAliases = [
+  'biopsy',
+  'biopsy gun',
+  'gun',
+  'smart biopsy',
+];
+
+const List<String> tackerAliases = [
+  'tacker',
+  'tracker',
+  'taker',
+  'stacker',
+  'takkar',
+  'takar',
+  'tacar',
+  'taaker',
+  'taakar',
+  'smart tacker',
+  'smart tracker',
+  'smart taker',
+  'smart stacker',
+];
+
+const List<String> bowelAliases = [
+  'bowel',
+  'grasper',
+  'bowel grasper',
+  'bowel grasp',
+  'grasp',
+  'grassper',
+  'graspar',
+  'grasper device',
+  'smart bowel',
+];
+
+const List<String> scissorsAliases = [
+  'scissors',
+  'scissor',
+  'sciser',
+  'sizer',
+  'smart scissors',
+  'scissor device',
+];
+
+// ==========================
+// Helper
+// ==========================
+
+bool containsAny(String text, List<String> aliases) {
+  return aliases.any((alias) => text.contains(alias));
+}
+
 class VoiceCommandParser {
   VoiceCommand parse(String text) {
     final command = text.toLowerCase().trim();
@@ -29,24 +85,31 @@ class VoiceCommandParser {
     // Device Selection
     // ==========================
 
-    if (command.contains('biopsy')) {
+    if (containsAny(command, biopsyAliases)) {
       return const VoiceCommand(
         action: VoiceAction.selectDevice,
         device: DeviceType.biopsyGun,
       );
     }
 
-    if (command.contains('stapler')) {
+    if (containsAny(command, tackerAliases)) {
       return const VoiceCommand(
         action: VoiceAction.selectDevice,
-        device: DeviceType.stapler,
+        device: DeviceType.tacker,
       );
     }
 
-    if (command.contains('bowel') || command.contains('grasper')) {
+    if (containsAny(command, bowelAliases)) {
       return const VoiceCommand(
         action: VoiceAction.selectDevice,
         device: DeviceType.bowelGrasper,
+      );
+    }
+
+    if (containsAny(command, scissorsAliases)) {
+      return const VoiceCommand(
+        action: VoiceAction.selectDevice,
+        device: DeviceType.scissors,
       );
     }
 
@@ -61,21 +124,19 @@ class VoiceCommandParser {
     if (command.contains('end')) {
       return const VoiceCommand(action: VoiceAction.endProcedure);
     }
+
     // Pause
-    if (text.contains("hold") ||
-        text.contains("pause") ||
-        text.contains("fold") ||
-        text.contains("old") ||
-        text.contains("pass")) {
+
+    if (containsAny(command, ['hold', 'pause', 'fold', 'old', 'pass'])) {
       return const VoiceCommand(action: VoiceAction.pauseProcedure);
     }
 
     // Resume
-    if (text.contains("continue") ||
-        text.contains("resume") ||
-        text.contains("continuous")) {
+
+    if (containsAny(command, ['continue', 'resume', 'continuous'])) {
       return const VoiceCommand(action: VoiceAction.resumeProcedure);
     }
+
     // ==========================
     // Navigation
     // ==========================

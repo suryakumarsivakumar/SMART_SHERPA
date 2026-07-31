@@ -7,7 +7,8 @@ import '../models/doctor_model.dart';
 class SessionData {
   final PatientModel? patient;
   final DoctorModel? doctor;
-  final String? deviceName;
+  final List<String> selectedDevices;
+  final String? currentDevice;
 
   final DateTime? startTime;
   final DateTime? endTime;
@@ -17,7 +18,8 @@ class SessionData {
   SessionData({
     this.patient,
     this.doctor,
-    this.deviceName,
+    this.selectedDevices = const [],
+    this.currentDevice,
     this.startTime,
     this.endTime,
     this.timeline = const [],
@@ -26,7 +28,8 @@ class SessionData {
   SessionData copyWith({
     PatientModel? patient,
     DoctorModel? doctor,
-    String? deviceName,
+    List<String>? selectedDevices,
+    String? currentDevice,
     DateTime? startTime,
     DateTime? endTime,
     List<TimelineEventModel>? timeline,
@@ -34,7 +37,8 @@ class SessionData {
     return SessionData(
       patient: patient ?? this.patient,
       doctor: doctor ?? this.doctor,
-      deviceName: deviceName ?? this.deviceName,
+      selectedDevices: selectedDevices ?? this.selectedDevices,
+      currentDevice: currentDevice ?? this.currentDevice,
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
       timeline: timeline ?? this.timeline,
@@ -53,10 +57,17 @@ class SessionNotifier extends StateNotifier<SessionData> {
     state = state.copyWith(doctor: doctor);
   }
 
-  void saveDevice(String device) {
-    state = state.copyWith(deviceName: device);
+  void saveSelectedDevices(List<String> devices) {
+    state = state.copyWith(selectedDevices: devices);
   }
 
+  void selectCurrentDevice(String device) {
+    state = state.copyWith(currentDevice: device);
+  }
+
+  void resetSession() {
+    state = SessionData();
+  }
   // ==========================================
   // PROCEDURE START
   // ==========================================
@@ -67,7 +78,7 @@ class SessionNotifier extends StateNotifier<SessionData> {
       timeline: [
         ...state.timeline,
         TimelineEventModel(
-          device: state.deviceName ?? "Unknown Device",
+          device: state.currentDevice ?? "No Device Selected",
           timestamp: DateTime.now(),
           event: "Procedure Started",
         ),
@@ -102,7 +113,7 @@ class SessionNotifier extends StateNotifier<SessionData> {
       timeline: [
         ...state.timeline,
         TimelineEventModel(
-          device: state.deviceName ?? "Unknown Device",
+          device: state.currentDevice ?? "No Device Selected",
           timestamp: DateTime.now(),
           event: "Procedure Completed",
         ),

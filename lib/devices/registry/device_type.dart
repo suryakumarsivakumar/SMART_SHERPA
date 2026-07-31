@@ -4,7 +4,7 @@ enum DeviceType {
   bowelGrasper,
   dissector,
   trocar,
-  stapler,
+  tacker,
   forceps,
   needleHolder,
   suction,

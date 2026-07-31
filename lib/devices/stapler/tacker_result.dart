@@ -1,7 +1,7 @@
-import '../../../core/enums/stapler_state.dart';
+import '../../core/enums/tacker_state.dart';
 
-class StaplerResult {
-  final StaplerState state;
+class TackerResult {
+  final TackerState state;
 
   final int fireCount;
 
@@ -9,7 +9,7 @@ class StaplerResult {
 
   final double durationMs;
 
-  const StaplerResult({
+  const TackerResult({
     required this.state,
     required this.fireCount,
     required this.completedEvent,

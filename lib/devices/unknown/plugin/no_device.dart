@@ -8,10 +8,17 @@ import '../../../graphs/models/device_graph.dart';
 import '../../core/empty_procedure_analytics.dart';
 import 'package:flutter/material.dart';
 import '../../../models/device_data_model.dart';
+import '../../../services/sensor/sensor_thresholds.dart';
 
 class NoDevice implements SurgicalDevice {
   @override
   DeviceInfo get info => DeviceRegistry.get(DeviceType.unknown);
+
+  @override
+  SensorThresholds get sensorThresholds => const SensorThresholds(
+    pressThreshold: 0,
+    longPressDuration: Duration.zero,
+  );
 
   @override
   String get dashboardTitle => "NO DEVICE SELECTED";

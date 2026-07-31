@@ -2,7 +2,7 @@ import '../biopsy/plugin/biopsy_device.dart';
 import '../core/surgical_device.dart';
 import '../registry/device_type.dart';
 import '../unknown/plugin/no_device.dart';
-import '../stapler/plugin/stapler_device.dart';
+import '../stapler/plugin/tacker_device.dart';
 
 class DeviceFactory {
   static SurgicalDevice create(DeviceType type) {
@@ -13,8 +13,8 @@ class DeviceFactory {
       case DeviceType.biopsyGun:
         return BiopsyDevice();
 
-      case DeviceType.stapler:
-        return StaplerDevice();
+      case DeviceType.tacker:
+        return TackerDevice();
 
       default:
         return NoDevice();

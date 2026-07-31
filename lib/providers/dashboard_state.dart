@@ -21,6 +21,7 @@ class DashboardState {
 
   final int primaryMetricCount;
   final bool procedureEnded;
+  final bool procedureStarted;
   final DeviceType selectedDevice;
   final List<DeviceMetric> metrics;
 
@@ -29,6 +30,7 @@ class DashboardState {
   final bool isPaused;
   const DashboardState({
     required this.procedureEnded,
+    required this.procedureStarted,
     required this.graphPoints,
     required this.graphs,
     required this.latestData,
@@ -49,6 +51,7 @@ class DashboardState {
   factory DashboardState.initial() {
     return const DashboardState(
       procedureEnded: false,
+      procedureStarted: false,
       isPaused: false,
       graphPoints: [],
       graphs: [],
@@ -68,6 +71,7 @@ class DashboardState {
 
   DashboardState copyWith({
     bool? procedureEnded,
+    bool? procedureStarted,
     List<GraphPoint>? graphPoints,
     List<DeviceGraph>? graphs,
     String? currentState,
@@ -85,6 +89,7 @@ class DashboardState {
   }) {
     return DashboardState(
       procedureEnded: procedureEnded ?? this.procedureEnded,
+      procedureStarted: procedureStarted ?? this.procedureStarted,
       graphPoints: graphPoints ?? this.graphPoints,
       graphs: graphs ?? this.graphs,
       metrics: metrics ?? this.metrics,

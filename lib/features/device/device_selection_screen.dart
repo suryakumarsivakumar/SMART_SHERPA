@@ -15,26 +15,42 @@ class DeviceSelectionScreen extends ConsumerStatefulWidget {
 }
 
 class _DeviceSelectionScreenState extends ConsumerState<DeviceSelectionScreen> {
-  String? selectedDevice;
+  final Set<String> selectedDevices = {};
   final Map<String, DeviceType> deviceMap = {
     "Biopsy Device": DeviceType.biopsyGun,
     "Bowel Grasper": DeviceType.bowelGrasper,
     "Dissector": DeviceType.dissector,
     "Trocar": DeviceType.trocar,
-    "Surgical Stapler": DeviceType.stapler,
+    "Tacker": DeviceType.tacker,
     "Forceps": DeviceType.forceps,
     "Needle Holder": DeviceType.needleHolder,
     "Suction": DeviceType.suction,
     "Scissors": DeviceType.scissors,
     "Clip Applier": DeviceType.clipApplier,
   };
+
+  @override
+  void initState() {
+    super.initState();
+
+    ref.listenManual(dashboardProvider, (previous, next) {
+      if (next.procedureStarted) {
+        context.go('/dashboard');
+      }
+    });
+  }
+
   Widget buildDeviceCard(String title, String imagePath) {
-    final selected = selectedDevice == title;
+    final selected = selectedDevices.contains(title);
 
     return GestureDetector(
       onTap: () {
         setState(() {
-          selectedDevice = title;
+          if (selectedDevices.contains(title)) {
+            selectedDevices.remove(title);
+          } else {
+            selectedDevices.add(title);
+          }
         });
       },
       child: AnimatedContainer(
@@ -114,7 +130,7 @@ class _DeviceSelectionScreenState extends ConsumerState<DeviceSelectionScreen> {
               ),
 
               buildDeviceCard(
-                "Surgical Stapler",
+                "Tacker",
                 "assets/device_images/surgical_stapler.svg",
               ),
 
@@ -147,47 +163,29 @@ class _DeviceSelectionScreenState extends ConsumerState<DeviceSelectionScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () async {
-                    if (selectedDevice == null) {
+                  onPressed: () {
+                    if (selectedDevices.isEmpty) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text("Please select a device")),
+                        const SnackBar(
+                          content: Text("Select at least one device"),
+                        ),
                       );
                       return;
                     }
-                    final session = ref.read(sessionProvider);
-
-                    print(
-                      'DEVICE SCREEN DOCTOR: ${session.doctor?.doctorName}',
-                    );
 
                     ref
                         .read(sessionProvider.notifier)
-                        .saveDevice(selectedDevice!);
-                    ref
-                        .read(dashboardProvider.notifier)
-                        .selectDevice(
-                          deviceMap[selectedDevice!] ?? DeviceType.unknown,
-                        );
-                    final started = await ref
-                        .read(dashboardProvider.notifier)
-                        .startMonitoring();
+                        .saveSelectedDevices(selectedDevices.toList());
 
-                    if (!started) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Unable to connect to SMART Device'),
-                          ),
-                        );
-                      }
-                      return;
-                    }
-
-                    if (context.mounted) {
-                      context.go('/dashboard');
-                    }
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          "Procedure setup saved.\nSay 'SMART start procedure' to begin.",
+                        ),
+                      ),
+                    );
                   },
-                  child: const Text("Start Procedure"),
+                  child: const Text("Save Procedure Setup"),
                 ),
               ),
             ],
