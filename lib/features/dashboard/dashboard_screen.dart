@@ -179,10 +179,13 @@ class DashboardScreen extends ConsumerWidget {
                         SizedBox(height: 8),
                         Text(
                           procedureStarted
-                              ? "Say 'SMART biopsy device' to begin monitoring the selected instrument."
-                              : "Start the procedure first, then say 'SMART biopsy device'.",
+                              ? "Use a SMART voice command to select the instrument you want to monitor."
+                              : "Start the procedure first, then use a SMART voice command to select the instrument.",
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 16, color: Colors.white70),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            color: Colors.white70,
+                          ),
                         ),
                       ],
                     ),

@@ -1,54 +1,149 @@
 import 'dart:async';
 
-import 'speech_service.dart';
-import 'voice_command_parser.dart';
+import 'package:flutter/foundation.dart';
+
+import '../speech/sherpa_speech_engine.dart';
+import '../speech/speech_result.dart';
+
+import 'voice_command.dart';
+import 'voice_command_normalizer.dart';
 
 class VoiceManager {
-  final SpeechService speechService;
-  final VoiceCommandParser parser;
+  //------------------------------------------------------------
+  // Speech Engine
+  //------------------------------------------------------------
 
-  StreamSubscription<String>? _subscription;
+  final SherpaSpeechEngine _speech = SherpaSpeechEngine();
 
-  VoiceManager({required this.speechService, required this.parser});
+  //------------------------------------------------------------
+  // Subscription
+  //------------------------------------------------------------
+
+  StreamSubscription<SpeechResult>? _subscription;
+
+  //------------------------------------------------------------
+  // State
+  //------------------------------------------------------------
+
+  bool _initialized = false;
+
+  //------------------------------------------------------------
+  // Initialize
+  //------------------------------------------------------------
 
   Future<void> initialize({
     required void Function(VoiceCommand command) onCommand,
   }) async {
-    final initialized = await speechService.initialize();
-
-    if (!initialized) {
-      throw Exception("Speech recognition not available");
+    if (_initialized) {
+      return;
     }
 
-    _subscription = speechService.commandStream.listen((text) {
-      final normalized = text.toLowerCase().trim();
+    await _speech.initialize();
 
-      if (!normalized.contains("smart")) {
-        print("Wake phrase missing.");
+    _subscription = _speech.resultStream.listen((result) {
+      //--------------------------------------------------------
+      // Ignore partial recognition
+      //--------------------------------------------------------
+
+      if (!result.isFinal) {
         return;
       }
 
-      final cleaned = normalized
-          .replaceFirst("smart", "")
-          .replaceAll(",", "")
-          .trim();
+      //--------------------------------------------------------
+      // Debug
+      //--------------------------------------------------------
 
-      final command = parser.parse(cleaned);
+      if (kDebugMode) {
+        debugPrint("");
+        debugPrint("========================================");
+        debugPrint("VOICE MANAGER");
+        debugPrint("----------------------------------------");
+        debugPrint("RAW SPEECH : ${result.text}");
+      }
+
+      //--------------------------------------------------------
+      // Normalize
+      //--------------------------------------------------------
+
+      final command = VoiceCommandNormalizer.instance.normalize(result.text);
+
+      //--------------------------------------------------------
+      // Ignore unknown commands
+      //--------------------------------------------------------
+
+      if (!command.isValid) {
+        if (kDebugMode) {
+          debugPrint("COMMAND : UNKNOWN");
+          debugPrint("========================================");
+        }
+        return;
+      }
+
+      //--------------------------------------------------------
+      // Debug
+      //--------------------------------------------------------
+
+      if (kDebugMode) {
+        debugPrint("COMMAND    : ${command.type}");
+        debugPrint("DEVICE     : ${command.device}");
+        debugPrint("CONFIDENCE : ${command.confidence.toStringAsFixed(2)}");
+        debugPrint("========================================");
+      }
+
+      //--------------------------------------------------------
+      // Notify SMART
+      //--------------------------------------------------------
 
       onCommand(command);
     });
+
+    _initialized = true;
   }
+
+  //------------------------------------------------------------
+  // Start Listening
+  //------------------------------------------------------------
 
   Future<void> startListening() async {
-    await speechService.startListening();
+    if (!_initialized) {
+      throw Exception("VoiceManager.initialize() must be called first.");
+    }
+
+    if (_speech.isRunning) {
+      return;
+    }
+
+    await _speech.start();
   }
 
+  //------------------------------------------------------------
+  // Stop Listening
+  //------------------------------------------------------------
+
   Future<void> stopListening() async {
-    await speechService.stopListening();
+    if (!_initialized) {
+      return;
+    }
+
+    await _speech.stop();
   }
+
+  //------------------------------------------------------------
+  // Dispose
+  //------------------------------------------------------------
 
   void dispose() {
     _subscription?.cancel();
-    speechService.dispose();
+    _speech.dispose();
+
+    _initialized = false;
   }
+
+  //------------------------------------------------------------
+  // Status
+  //------------------------------------------------------------
+
+  bool get isInitialized => _initialized;
+
+  bool get isListening => _speech.isRunning;
 }

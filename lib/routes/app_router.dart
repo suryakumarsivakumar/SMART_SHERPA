@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../screens/test/sherpa_test_screen.dart';
 
 import '../features/history/history_screen.dart';
 import '../features/splash/splash_screen.dart';
@@ -9,8 +10,9 @@ import '../features/device/device_selection_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 
 final appRouter = GoRouter(
-  initialLocation: '/',
+  initialLocation: '/sherpa-test',
   routes: [
+    GoRoute(path: '/sherpa-test', builder: (_, _) => const SherpaTestScreen()),
     GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
 
     GoRoute(path: '/connection', builder: (_, _) => const ConnectionScreen()),

@@ -19,8 +19,7 @@ import 'service_provider.dart';
 import 'session_provider.dart';
 import '../devices/core/surgical_device.dart';
 import 'package:flutter/material.dart';
-import '../services/voice/speech_service.dart';
-import '../services/voice/voice_command_parser.dart';
+import '../services/voice/voice_command.dart';
 import '../services/voice/voice_manager.dart';
 
 final dashboardProvider =
@@ -80,8 +79,6 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
 
   DateTime? _startTime;
 
-  final SpeechService _speechService = SpeechService();
-
   String _deviceTypeToName(DeviceType type) {
     switch (type) {
       case DeviceType.biopsyGun:
@@ -109,10 +106,7 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
     }
   }
 
-  late final VoiceManager _voiceManager = VoiceManager(
-    speechService: _speechService,
-    parser: VoiceCommandParser(),
-  );
+  late final VoiceManager _voiceManager = VoiceManager();
   // ===================================================
   // CONNECTION TEST ONLY
   // ===================================================
@@ -153,62 +147,53 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
   }
 
   void _handleVoiceCommand(VoiceCommand command) {
-    switch (command.action) {
-      case VoiceAction.selectDevice:
+    switch (command.type) {
+      case VoiceCommandType.selectDevice:
         if (command.device != null) {
           debugPrint("VOICE → Select Device: ${command.device}");
-
           selectDevice(command.device!);
         }
         break;
 
-      case VoiceAction.startProcedure:
+      case VoiceCommandType.startProcedure:
         debugPrint("VOICE → Start Procedure");
 
         final session = ref.read(sessionProvider);
 
-        if (session.startTime != null) {
-          debugPrint("Procedure already started.");
-
-          break;
+        if (session.startTime == null) {
+          startMonitoring();
         }
 
-        startMonitoring();
         break;
 
-      case VoiceAction.pauseProcedure:
+      case VoiceCommandType.pauseProcedure:
         debugPrint("VOICE → Pause Procedure");
-
         pauseMonitoring();
-
         break;
 
-      case VoiceAction.resumeProcedure:
+      case VoiceCommandType.resumeProcedure:
         debugPrint("VOICE → Resume Procedure");
-
         resumeMonitoring();
-
         break;
 
-      case VoiceAction.endProcedure:
+      case VoiceCommandType.endProcedure:
         debugPrint("VOICE → End Procedure");
-
         stopMonitoring();
         break;
 
-      case VoiceAction.generatePdf:
+      case VoiceCommandType.generatePdf:
         debugPrint("VOICE → Generate PDF");
-
         break;
 
-      case VoiceAction.openHistory:
+      case VoiceCommandType.openHistory:
         debugPrint("VOICE → Open History");
-
         break;
 
-      case VoiceAction.unknown:
-        debugPrint("VOICE → Unknown Command");
+      case VoiceCommandType.wake:
+        break;
 
+      case VoiceCommandType.unknown:
+        debugPrint("VOICE → Unknown Command");
         break;
     }
   }

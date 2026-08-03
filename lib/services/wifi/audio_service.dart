@@ -11,17 +11,13 @@ class AudioService {
       final response = await http.get(Uri.parse(pcmUrl));
 
       if (response.statusCode != 200) {
-        print('HTTP Error: ${response.statusCode}');
         return null;
       }
 
       final bytes = response.bodyBytes;
 
-      print("Packet Size : ${bytes.length} bytes");
-
       return Int16List.view(bytes.buffer);
-    } catch (e) {
-      print("Audio Error : $e");
+    } catch (_) {
       return null;
     }
   }
@@ -39,23 +35,16 @@ class AudioService {
 
       if (response.statusCode == 200) {
         // 👇 ADD THIS LINE HERE
-        print("Packet Size: ${response.bodyBytes.length} bytes");
 
         pcmBytes.addAll(response.bodyBytes);
 
         // Optional but very useful
-        print("Collected: ${pcmBytes.length} / $targetBytes bytes");
-      } else {
-        print("HTTP Error: ${response.statusCode}");
-      }
+      } else {}
     }
 
     if (pcmBytes.length > targetBytes) {
       pcmBytes.removeRange(targetBytes, pcmBytes.length);
     }
-
-    print("Recording Complete");
-    print("Final Size: ${pcmBytes.length} bytes");
 
     return pcmBytes;
   }

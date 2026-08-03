@@ -71,7 +71,12 @@ class DeviceRegistry {
       icon: Icons.content_cut,
       color: Colors.pink,
     ),
-
+    DeviceType.clipApplier: DeviceInfo(
+      type: DeviceType.clipApplier,
+      displayName: 'Clip Applier',
+      icon: Icons.link,
+      color: Colors.indigo,
+    ),
     DeviceType.unknown: DeviceInfo(
       type: DeviceType.unknown,
       displayName: 'No Device Selected',
